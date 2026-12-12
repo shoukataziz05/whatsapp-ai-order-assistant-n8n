@@ -95,4 +95,4 @@ The store name, policy (delivery charges, free-delivery limit, exchange policy) 
 
 **Shoukat Aziz**, AI Automation. I build AI chatbots, WhatsApp assistants, AI voice agents, n8n automations and CRM workflows for businesses.
 
-Want an assistant like this for your business? Open an issue on this repo or contact me through my GitHub profile.
+Want an assistant like this for your business? Message me on LinkedIn: [linkedin.com/in/shoukat-aziz](https://www.linkedin.com/in/shoukat-aziz/), or open an issue on this repo.
