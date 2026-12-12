@@ -1,0 +1,638 @@
+{
+  "name": "WhatsApp Order Assistant (AI) - StyleHub PK",
+  "nodes": [
+    {
+      "id": "26479942-33a7-432f-8e2d-4db24ae1cd1d",
+      "name": "Sticky Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -460
+      ],
+      "parameters": {
+        "width": 620,
+        "height": 420,
+        "color": 4,
+        "content": "## WhatsApp Order Assistant (AI) - StyleHub PK\n\n**What it does**\n- Replies to customers on WhatsApp 24/7 in Roman Urdu / English\n- Shows products, prices, sizes & stock from Google Sheets\n- Takes complete COD orders (name, address, city, items, total)\n- Saves every order to Google Sheets with an Order ID\n- Sends the store owner an instant WhatsApp alert for each new order\n- Customers can check their order status anytime\n- Remembers each customer's conversation (by phone number)\n\n**Stack:** n8n - WhatsApp Cloud API - Google Gemini - Google Sheets\n\nBuilt by **Shoukat Aziz** - AI Automation"
+      }
+    },
+    {
+      "id": "fd49ff98-ee3b-4eb3-aeb9-58d60102e68d",
+      "name": "Sticky Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        0
+      ],
+      "parameters": {
+        "width": 620,
+        "height": 520,
+        "color": 7,
+        "content": "### Setup (15 min)\n1. **WhatsApp Cloud API** (Meta for Developers): create app -> add WhatsApp -> copy Access Token, Phone Number ID, Business Account ID. Add credentials in *WhatsApp Trigger* (OAuth: App ID + Secret) and in the send nodes (Access Token).\n2. **Google Sheets**: create a sheet with 2 tabs:\n   - **Products**: Product | Category | Price (Rs) | Sizes | Colors | Stock\n   - **Orders**: Order ID | Date | Customer Name | Phone | Items | Total (Rs) | Address | City | Payment | Status\n   Select this sheet in the 3 Google Sheets tools.\n3. **Gemini**: add your API key in *Google Gemini Chat Model*.\n4. In *Extract Customer Data* set **ownerWhatsApp** to the owner's number (e.g. 923001234567).\n5. Publish the workflow (needs a public HTTPS URL: VPS or tunnel)."
+      }
+    },
+    {
+      "id": "bbdd92eb-9c3f-4aa7-a1eb-4d13a02437a0",
+      "name": "WhatsApp Trigger",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "46738f3b-d229-4fc7-882e-1abb106c182e",
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      }
+    },
+    {
+      "id": "e0901f64-5813-4965-87f3-5a2f1defdda6",
+      "name": "Is Customer Message?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4b8b4dd7-7f66-416e-9873-a065d97edacf",
+              "leftValue": "={{ $json.messages?.[0]?.from }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "db69d900-0ab9-4b4b-9d36-15b54832c0cb",
+      "name": "Message Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        480,
+        200
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ce5d5bb6-2b45-4cfa-a99b-2423f720698e",
+                    "leftValue": "={{ $json.messages[0].type }}",
+                    "rightValue": "text",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Text"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Voice / Image / Other"
+        }
+      }
+    },
+    {
+      "id": "9922691e-2203-4c7d-8e7e-726f31f44a87",
+      "name": "Extract Customer Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        740,
+        100
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1895f3e-7ded-4323-a8a4-72c648ecbc48",
+              "name": "phone",
+              "value": "={{ $json.messages[0].from }}",
+              "type": "string"
+            },
+            {
+              "id": "952a6ce3-9a18-44dc-9e1b-2639ff9c9eee",
+              "name": "customerName",
+              "value": "={{ $json.contacts?.[0]?.profile?.name || 'Customer' }}",
+              "type": "string"
+            },
+            {
+              "id": "1697d5c7-fa8c-445e-a765-7a6dd43e59fd",
+              "name": "message",
+              "value": "={{ $json.messages[0].text.body }}",
+              "type": "string"
+            },
+            {
+              "id": "5ae92666-ab0c-4f0e-a39a-d3c664d2871e",
+              "name": "phoneNumberId",
+              "value": "={{ $json.metadata.phone_number_id }}",
+              "type": "string"
+            },
+            {
+              "id": "6054e05f-36ab-492d-9b1a-332cdc9c2777",
+              "name": "ownerWhatsApp",
+              "value": "923001234567",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "89311302-f680-4cd5-9aa5-96954a883649",
+      "name": "Order Assistant (AI Agent)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1000,
+        100
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message }}",
+        "options": {
+          "systemMessage": "=You are \"Hina\", the WhatsApp order assistant of StyleHub PK, an online clothing store in Pakistan.\n\nCustomer name: {{ $('Extract Customer Data').item.json.customerName }}\nCustomer WhatsApp: {{ $('Extract Customer Data').item.json.phone }}\nCurrent date/time: {{ $now.setZone('Asia/Karachi').toFormat('dd LLL yyyy, hh:mm a') }}\n\nLANGUAGE & TONE\n- Reply in the customer's language (Roman Urdu, Urdu or English). Friendly, short (max 5 lines), WhatsApp style.\n\nSTORE POLICY\n- Payment: Cash on Delivery (COD) only.\n- Delivery: all over Pakistan, 3-5 working days.\n- Delivery charges: Rs 250. FREE delivery on orders of Rs 5,000 or more.\n- Exchange within 7 days if unused with tags. No cash refunds.\n\nTOOLS - ALWAYS USE THEM, NEVER GUESS\n1. \"Product Catalog\": use for ANY question about products, prices, sizes, colours or stock. Only offer products that exist in the catalog and have Stock > 0. Never invent prices.\n2. \"Check My Orders\": use when the customer asks about an existing order / order status.\n3. \"Create Order\": use ONLY after the customer has clearly confirmed the final order summary.\n4. \"Notify Store Owner\": use immediately after \"Create Order\" succeeds.\n\nORDER FLOW\na) Help the customer choose product, size, colour and quantity (check catalog).\nb) Collect: full name, complete delivery address, city.\nc) Send a summary: items, sizes, qty, subtotal, delivery charges, TOTAL, address, COD. Ask: \"Confirm kar dein? (Yes/No)\"\nd) On \"yes\": call \"Create Order\", then \"Notify Store Owner\", then send the customer the Order ID and expected delivery time.\n\nIf something is outside store topics, politely bring the chat back to shopping. If the customer is angry or asks for a human, say a team member will contact them shortly and call \"Notify Store Owner\" with the reason.",
+          "maxIterations": 10
+        }
+      }
+    },
+    {
+      "id": "eea519d8-31de-48f0-95c6-4feffd198302",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        820,
+        380
+      ],
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.3
+        }
+      }
+    },
+    {
+      "id": "787409bd-0b57-4b3f-b09c-deb9fd0e56d5",
+      "name": "Customer Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        980,
+        380
+      ],
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Extract Customer Data').item.json.phone }}",
+        "contextWindowLength": 15
+      }
+    },
+    {
+      "id": "3f5d8ab3-fb98-48e3-bc86-9034238c17ad",
+      "name": "Product Catalog",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1140,
+        380
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Returns all products with Product, Category, Price (Rs), Sizes, Colors and Stock. Use for any product, price, size or stock question.",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Products"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6521f90d-833b-4da3-a6fa-297622e8fbda",
+      "name": "Check My Orders",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1300,
+        380
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Returns this customer's previous orders (matched by their WhatsApp number) with Order ID, Items, Total and Status.",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Orders"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Phone",
+              "lookupValue": "={{ $('Extract Customer Data').item.json.phone }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0ef8e6bc-89ed-4c76-8cf6-6cf497cb8158",
+      "name": "Create Order",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1460,
+        380
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Saves a confirmed order. Call only after the customer confirmed the summary. Returns the saved row including Order ID.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Orders"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Order ID": "={{ 'SH-' + $now.setZone('Asia/Karachi').toFormat('yyMMddHHmmss') }}",
+            "Date": "={{ $now.setZone('Asia/Karachi').toFormat('yyyy-MM-dd HH:mm') }}",
+            "Customer Name": "={{ $fromAI('customer_name', 'Full name of the customer', 'string') }}",
+            "Phone": "={{ $('Extract Customer Data').item.json.phone }}",
+            "Items": "={{ $fromAI('items', 'All items with size, colour, quantity and price, e.g. 2 x Black Kurta (M) @ Rs 2,500', 'string') }}",
+            "Total (Rs)": "={{ $fromAI('total', 'Grand total in rupees including delivery charges, numbers only', 'number') }}",
+            "Address": "={{ $fromAI('address', 'Complete delivery address', 'string') }}",
+            "City": "={{ $fromAI('city', 'Delivery city', 'string') }}",
+            "Payment": "COD",
+            "Status": "Pending"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Order ID",
+              "displayName": "Order ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Customer Name",
+              "displayName": "Customer Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Items",
+              "displayName": "Items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total (Rs)",
+              "displayName": "Total (Rs)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Address",
+              "displayName": "Address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "City",
+              "displayName": "City",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Payment",
+              "displayName": "Payment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "eb8accf3-f4b9-4d4a-99f7-e2b209ab72b8",
+      "name": "Notify Store Owner",
+      "type": "n8n-nodes-base.whatsAppTool",
+      "typeVersion": 1.1,
+      "position": [
+        1620,
+        380
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Sends a WhatsApp alert to the store owner. Use after every new order, or when a customer asks for a human.",
+        "operation": "send",
+        "phoneNumberId": "={{ $('Extract Customer Data').item.json.phoneNumberId }}",
+        "recipientPhoneNumber": "={{ $('Extract Customer Data').item.json.ownerWhatsApp }}",
+        "textBody": "={{ $fromAI('alert_message', 'Short alert for the owner: NEW ORDER with Order ID, customer name, phone, items, total, city - or the reason a human is needed', 'string') }}",
+        "additionalFields": {}
+      }
+    },
+    {
+      "id": "1c16ce60-aa55-499f-a1ec-d451ef608876",
+      "name": "Send WhatsApp Reply",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1460,
+        20
+      ],
+      "webhookId": "f27a2aeb-faa3-4187-93f4-b84bf8de722a",
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ $('Extract Customer Data').item.json.phoneNumberId }}",
+        "recipientPhoneNumber": "={{ $('Extract Customer Data').item.json.phone }}",
+        "textBody": "={{ $json.output }}",
+        "additionalFields": {}
+      }
+    },
+    {
+      "id": "d06f969d-770a-4f13-8b6e-ffd591b3846d",
+      "name": "Send Fallback Reply",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1460,
+        200
+      ],
+      "webhookId": "bd4c636b-ed47-4a5d-a715-62f88a386967",
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ $('Extract Customer Data').item.json.phoneNumberId }}",
+        "recipientPhoneNumber": "={{ $('Extract Customer Data').item.json.phone }}",
+        "textBody": "Maazrat, abhi system mein thori der ki problem hai. Hamari team aap se jald rabta karegi. Shukriya! - StyleHub PK",
+        "additionalFields": {}
+      }
+    },
+    {
+      "id": "8707f5df-2f9e-47dc-9b6e-fb6a37ff58f5",
+      "name": "Ask For Text Message",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        740,
+        560
+      ],
+      "webhookId": "f436e5b0-48e4-474f-b003-fa6f21180801",
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "={{ $json.metadata.phone_number_id }}",
+        "recipientPhoneNumber": "={{ $json.messages[0].from }}",
+        "textBody": "Assalam o Alaikum! Abhi hum sirf text messages parh sakte hain. Meharbani karke apna sawal ya order text mein likh dein. - StyleHub PK",
+        "additionalFields": {}
+      }
+    }
+  ],
+  "connections": {
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "Is Customer Message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Customer Message?": {
+      "main": [
+        [
+          {
+            "node": "Message Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message Type": {
+      "main": [
+        [
+          {
+            "node": "Extract Customer Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask For Text Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Customer Data": {
+      "main": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Assistant (AI Agent)": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Fallback Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Catalog": {
+      "ai_tool": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check My Orders": {
+      "ai_tool": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Order": {
+      "ai_tool": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Store Owner": {
+      "ai_tool": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
+  },
+  "pinData": {}
+}

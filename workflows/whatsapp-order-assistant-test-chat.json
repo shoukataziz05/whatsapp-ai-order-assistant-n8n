@@ -1,0 +1,284 @@
+{
+  "name": "WhatsApp Order Assistant - TEST (Chat Demo)",
+  "nodes": [
+    {
+      "id": "0f54a9a2-1991-4ab1-a903-ec0145037ec6",
+      "name": "Sticky About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -520,
+        -300
+      ],
+      "parameters": {
+        "width": 460,
+        "height": 360,
+        "color": 4,
+        "content": "## WhatsApp Order Assistant - TEST / DEMO version\n\nSame AI brain as the live WhatsApp workflow, but you talk to it in n8n's **Chat** instead of WhatsApp.\n\n- Click **Open chat** (bottom) and shop like a customer\n- Product catalog, past orders, order creation and owner alert use **demo data** (Code tools)\n- Live version: WhatsApp Cloud API + Google Sheets\n\nBuilt by **Shoukat Aziz** - AI Automation"
+      }
+    },
+    {
+      "id": "a5790e8c-d0f9-4908-af91-468fa4890b50",
+      "name": "Chat Trigger (Test)",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "95c5e64e-c4f4-4193-a108-3b87a6606141",
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "7fa59464-87a6-407c-959e-3b2b9e21583b",
+      "name": "Demo Customer Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1a9c23a-f30e-4aed-bb95-44df52fc4d3d",
+              "name": "phone",
+              "value": "923001112233",
+              "type": "string"
+            },
+            {
+              "id": "c9ca2293-1e1f-4a12-8305-ba180a71c8c6",
+              "name": "customerName",
+              "value": "Ali",
+              "type": "string"
+            },
+            {
+              "id": "ae5514a6-3cd6-4af7-9214-63ec6bb3213f",
+              "name": "message",
+              "value": "={{ $json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "4758caa5-2d95-41d7-b9cc-c8e0fb811940",
+              "name": "sessionId",
+              "value": "={{ $json.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4b5fb673-a704-48fc-8afa-4e44fdce997e",
+      "name": "Order Assistant (AI Agent)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message }}",
+        "options": {
+          "systemMessage": "=You are \"Hina\", the WhatsApp order assistant of StyleHub PK, an online clothing store in Pakistan.\n\nCustomer name: {{ $('Demo Customer Data').item.json.customerName }}\nCustomer WhatsApp: {{ $('Demo Customer Data').item.json.phone }}\nCurrent date/time: {{ $now.setZone('Asia/Karachi').toFormat('dd LLL yyyy, hh:mm a') }}\n\nLANGUAGE & TONE\n- Reply in the customer's language (Roman Urdu, Urdu or English). Friendly, short (max 5 lines), WhatsApp style.\n\nSTORE POLICY\n- Payment: Cash on Delivery (COD) only.\n- Delivery: all over Pakistan, 3-5 working days.\n- Delivery charges: Rs 250. FREE delivery on orders of Rs 5,000 or more.\n- Exchange within 7 days if unused with tags. No cash refunds.\n\nTOOLS - ALWAYS USE THEM, NEVER GUESS\n1. \"Product_Catalog\": use for ANY question about products, prices, sizes, colours or stock. Only offer products with stock > 0. Never invent prices.\n2. \"Check_My_Orders\": use when the customer asks about an existing order.\n3. \"Create_Order\": use ONLY after the customer clearly confirmed the final order summary.\n4. \"Notify_Store_Owner\": use immediately after \"Create_Order\" succeeds, or when the customer asks for a human.\n\nORDER FLOW\na) Help the customer choose product, size, colour and quantity (check catalog).\nb) Collect: full name, complete delivery address, city.\nc) Send a summary: items, sizes, qty, subtotal, delivery charges, TOTAL, address, COD. Ask: \"Confirm kar dein? (Yes/No)\"\nd) On \"yes\": call \"Create_Order\", then \"Notify_Store_Owner\", then give the customer the Order ID and expected delivery time.\n\nIf something is outside store topics, politely bring the chat back to shopping.",
+          "maxIterations": 10
+        }
+      }
+    },
+    {
+      "id": "6259628a-ea04-4279-8f91-501cfe3095b8",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        280,
+        260
+      ],
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.3
+        }
+      }
+    },
+    {
+      "id": "60078086-62b0-48ca-9971-ac9b9c56d3f0",
+      "name": "Customer Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        440,
+        260
+      ],
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Demo Customer Data').item.json.sessionId }}",
+        "contextWindowLength": 15
+      }
+    },
+    {
+      "id": "22da0d46-ab34-4278-8b3e-34030d17e45f",
+      "name": "Product Catalog",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [
+        600,
+        260
+      ],
+      "parameters": {
+        "name": "Product_Catalog",
+        "description": "Returns all store products with category, price in rupees, sizes, colours and stock. Call with any text.",
+        "language": "javaScript",
+        "jsCode": "const products = [\n  { product: 'Black Cotton Kurta', category: 'Men', price_rs: 2500, sizes: ['S','M','L','XL'], colors: ['Black'], stock: 15 },\n  { product: 'White Shalwar Kameez', category: 'Men', price_rs: 3800, sizes: ['M','L','XL'], colors: ['White','Off-White'], stock: 9 },\n  { product: 'Denim Jeans', category: 'Men', price_rs: 3200, sizes: ['30','32','34','36'], colors: ['Blue','Black'], stock: 20 },\n  { product: 'Lawn 3-Piece Suit', category: 'Women', price_rs: 4200, sizes: ['S','M','L'], colors: ['Pink','Sky Blue'], stock: 8 },\n  { product: 'Embroidered Chiffon Dupatta', category: 'Women', price_rs: 1800, sizes: ['Free Size'], colors: ['Maroon','Mint'], stock: 12 },\n  { product: 'Kids Printed T-Shirt', category: 'Kids', price_rs: 1200, sizes: ['2-3Y','4-5Y','6-7Y'], colors: ['Yellow','Red'], stock: 0 }\n];\nreturn JSON.stringify(products);"
+      }
+    },
+    {
+      "id": "82ab6c3e-89a3-476f-a093-4b4d5cb6a728",
+      "name": "Check My Orders",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [
+        760,
+        260
+      ],
+      "parameters": {
+        "name": "Check_My_Orders",
+        "description": "Returns this customer's previous orders with order ID, items, total and status. Call with any text.",
+        "language": "javaScript",
+        "jsCode": "// Demo data. In the live version this reads the \"Orders\" tab of Google Sheets by the customer's phone.\nconst orders = [\n  { order_id: 'SH-261205173210', date: '2026-12-05', items: '1 x Denim Jeans (32) - Blue', total_rs: 3450, status: 'Delivered' },\n  { order_id: 'SH-261210112045', date: '2026-12-10', items: '2 x Black Cotton Kurta (M)', total_rs: 5000, status: 'Shipped - TCS tracking 778812345' }\n];\nreturn JSON.stringify(orders);"
+      }
+    },
+    {
+      "id": "0b7c7084-8a4d-4447-adbf-91530138f09a",
+      "name": "Create Order",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [
+        920,
+        260
+      ],
+      "parameters": {
+        "name": "Create_Order",
+        "description": "Saves a confirmed order. Input must be a JSON string with keys: customer_name, items, total_rs, address, city. Returns the new order_id.",
+        "language": "javaScript",
+        "jsCode": "// Demo version. In the live version this appends a row to the \"Orders\" tab of Google Sheets.\nconst d = typeof query === 'string' ? JSON.parse(query) : query;\nconst id = 'SH-' + DateTime.now().setZone('Asia/Karachi').toFormat('yyMMddHHmmss');\nreturn JSON.stringify({ success: true, order_id: id, status: 'Pending', payment: 'COD', saved: d });"
+      }
+    },
+    {
+      "id": "63be163d-cde0-4713-a1e2-6e6d9b43d7c8",
+      "name": "Notify Store Owner",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [
+        1080,
+        260
+      ],
+      "parameters": {
+        "name": "Notify_Store_Owner",
+        "description": "Sends an alert to the store owner. Input: short text with order ID, customer name, items, total and city (or the reason a human is needed).",
+        "language": "javaScript",
+        "jsCode": "// Demo version. In the live version this sends a WhatsApp message to the store owner.\nreturn 'Owner notified on WhatsApp: ' + (typeof query === 'string' ? query : JSON.stringify(query));"
+      }
+    }
+  ],
+  "connections": {
+    "Chat Trigger (Test)": {
+      "main": [
+        [
+          {
+            "node": "Demo Customer Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Demo Customer Data": {
+      "main": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Catalog": {
+      "ai_tool": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check My Orders": {
+      "ai_tool": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Order": {
+      "ai_tool": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Store Owner": {
+      "ai_tool": [
+        [
+          {
+            "node": "Order Assistant (AI Agent)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Karachi"
+  },
+  "pinData": {}
+}
